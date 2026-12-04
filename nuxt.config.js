@@ -4,6 +4,23 @@ const { combine, timestamp, label, prettyPrint } = format;
 const WinstonLogStash = require('winston3-logstash-transport');
 import { resolve } from 'path';
 
+// Logs are always written to ./logs/info.log. They are also sent to Logstash when LOGSTASH_HOST is set
+// (the course deployment used 172.31.34.224:28777).
+const logTransports = [
+    new transports.File({
+        filename: resolve('./logs', 'info.log')
+    })
+];
+if (process.env.LOGSTASH_HOST) {
+    logTransports.push(new WinstonLogStash({
+        mode: 'tcp',
+        host: process.env.LOGSTASH_HOST,
+        port: parseInt(process.env.LOGSTASH_PORT || '28777', 10),
+        trailingLineFeed: true,
+        trailingLineFeedChar: '\n',
+    }));
+}
+
 export default {
     // Global page headers: https://go.nuxtjs.dev/config-head
     head: {
@@ -47,8 +64,9 @@ export default {
         'nuxt-winston-log'
     ],
 
+    // The API_URL environment variable overrides this (see the @nuxtjs/axios docs).
     axios: {
-        baseUrl: 'http://100.24.143.124:5000/'
+        baseURL: 'http://100.24.143.124:5000/'
     },
 
     // Vuetify module configuration: https://go.nuxtjs.dev/config-vuetify
@@ -106,18 +124,7 @@ export default {
                 timestamp(),
                 prettyPrint()
             ),
-            transports: [
-                new transports.File({
-                    filename: resolve('./logs', 'info.log')
-                }),
-                new WinstonLogStash({
-                    mode: 'tcp',
-                    host: '172.31.34.224',
-                    port: 28777,
-                    trailingLineFeed: true,
-                    trailingLineFeedChar: '\n',
-                })
-            ]
+            transports: logTransports
         },
 
         // Settings to determine if default handlers should be
